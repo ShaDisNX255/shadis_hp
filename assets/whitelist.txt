@@ -228,3 +228,6 @@ e39d00932d6ccb6804c47cad2c5fcc5a 61.Mannerek.Unified.Library
 c88d1572a2e29b6ddcbd6a04a5b40104 com.silva&tressa.navi.neozarypvp
 08ec366a2374c067da789b744ac92540 com.silva.navi.zarymura.adventure
 eefece8d390ae4b2828c4017c294194e com.silva&tressa.navi.neozarypvp
+791d70dc4330b19b433ef0c46c8741bd com.caseofthematts.navi.IrisPVP
+1b990110fa6f3b3e0ac5c638b7959dea com.shadis.navi.Aztech.basic
+
