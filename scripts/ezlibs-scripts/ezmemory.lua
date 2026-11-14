@@ -1123,8 +1123,10 @@ function ezmemory.play_anim_get(player_id)
     return async(function()
         local duration = get_item_get_duration_seconds(player_id)
 
+        local transition_lead = 0.05
+
         Net.animate_player(player_id, "ITEM_GET", false)
-        await(Async.sleep(duration))
+        await(Async.sleep(math.max(duration - transition_lead, 0)))
 
         -- Play HOLD once only.
         -- Do NOT re-send it on a timer; the Navi's own animation file controls its timing.
