@@ -30,6 +30,8 @@ else
     print("[BBS Bridge] Disabled: bridge_config.lua missing or invalid")
 end
 
+require("scripts/bbs/server_admin").start(bridge_config)
+
 local BBS_BOARD_DATA         = "scripts/bbs/data.json"
 
 local TITLE_LIMIT            = 14
