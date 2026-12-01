@@ -120,7 +120,7 @@ function M.start(config)
             for pid in pairs(players) do
                 targeted = targeted + 1
                 local ok, drawn = pcall(Marquee.draw, display, pid, payload.marquee, {
-                    loops = 2, id = "__admin_announce"
+                    loops = 2, speed = "medium", id = "__admin_announce"
                 })
                 if ok and drawn == true then
                     sent = sent + 1
