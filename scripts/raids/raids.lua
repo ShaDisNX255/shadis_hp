@@ -434,7 +434,7 @@ local function _marquee(pid, text, opts)
   local D = _G.Displayer
   if not (D and D.Text and D.Text.drawMarqueeText) then
     print("[RAIDS] ERROR: Displayer.Text.drawMarqueeText unavailable after init; aborting draw")
-    return
+    return false
   end
 
   opts = opts or {}
@@ -472,6 +472,7 @@ local function _marquee(pid, text, opts)
       loops = loops, scale = backdrop_scale,
     }
   )
+  return true
 end
 
 -- broadcast marquee to ALL currently connected players
@@ -479,12 +480,16 @@ local function _announce_all(text, opts, area_id)
   local pids = _all_pids(area_id)  -- pass nil for global; pass area_id to target one area
   print(("[RAIDS] announce area=%s text=%s -> recipients=%d")
         :format(tostring(area_id or "<global>"), tostring(text), #pids))
+  local sent = 0
   for _, pid in ipairs(pids) do
-    local ok, err = pcall(_marquee, pid, text, opts)
-    if not ok then
-      print(("[RAIDS] marquee error pid=%s: %s"):format(tostring(pid), tostring(err)))
+    local ok, drawn = pcall(_marquee, pid, text, opts)
+    if ok and drawn == true then
+      sent = sent + 1
+    else
+      print(("[RAIDS] marquee error pid=%s: %s"):format(tostring(pid), tostring(drawn)))
     end
   end
+  return {targeted = #pids, sent = sent, failed = #pids - sent}
 end
 
 -- make a short contributions list for a wave: "Name - 15, Name2 - 8, ..."
