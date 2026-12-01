@@ -10,6 +10,20 @@ function M.start(config)
         return
     end
     base = base:gsub("/+$", "")
+    -- Entry scripts can have isolated Lua globals. Initialize a local renderer
+    -- before player_join rather than depending on the raids entry environment.
+    local marquee_ok, Marquee = pcall(require, "scripts/raids/marquee")
+    local display_ok, display
+    if marquee_ok then
+        display_ok, display = pcall(Marquee.init)
+    else
+        display_ok, display = false, Marquee
+    end
+    if not display_ok then
+        print("[Server Admin] Marquee initialization failed: " .. tostring(display))
+    else
+        print("[Server Admin] Marquee renderer ready")
+    end
     local uptime, elapsed, busy = 0, 0, false
     local players = {}
     local join_serial = 0
@@ -99,17 +113,23 @@ function M.start(config)
             if not valid_text(payload.marquee, 960) then
                 return {ok = false, error = "Invalid marquee message"}
             end
-            if not (_G.RaidAnnouncer and _G.RaidAnnouncer.announce) then
-                return {ok = false, error = "Raid announcer unavailable"}
+            if not display_ok then
+                return {ok = false, error = "Marquee renderer unavailable; check server startup log"}
             end
-            local result = _G.RaidAnnouncer.announce(payload.marquee, {
-                loops = 2, id = "__admin_announce"
-            })
-            if type(result) ~= "table" then
-                return {ok = false, error = "Marquee result unavailable"}
+            local targeted, sent = 0, 0
+            for pid in pairs(players) do
+                targeted = targeted + 1
+                local ok, drawn = pcall(Marquee.draw, display, pid, payload.marquee, {
+                    loops = 2, id = "__admin_announce"
+                })
+                if ok and drawn == true then
+                    sent = sent + 1
+                else
+                    print("[Server Admin] Marquee failed for " .. tostring(pid) .. ": " .. tostring(drawn))
+                end
             end
-            result.ok = true
-            return result
+            print(("[Server Admin] Marquee dispatched: %d/%d"):format(sent, targeted))
+            return {ok = true, targeted = targeted, sent = sent, failed = targeted - sent}
         end
 
         if not valid_text(payload.title, 320) or not valid_text(payload.body, 6000)
@@ -183,6 +203,8 @@ function M.start(config)
             end
             if not success then
                 print("[Server Admin] Command failed: " .. tostring(result))
+            elseif type(result) == "table" and result.ok == false then
+                print("[Server Admin] Command rejected: " .. tostring(result.error or request.kind))
             end
             post("/admin/result", {
                 request_id = request.id,
