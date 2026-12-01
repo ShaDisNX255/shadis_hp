@@ -355,24 +355,7 @@ local function _persist_health_and_emotion(pid, encounter_info, stats)
   end
 end
 
--- Right-side marquee look (tweak as you like)
-local UI = {
-  scale        = 1.2,
-  z            = 220,
-  speed        = "slow",   -- slow | medium | quick
-  width        = 220,
-  height       = 38,
-  padding_x    = 6,
-  padding_y    = 4,
-  margin_right = -100,          -- distance from the right edge
-  y            = 6,          -- top Y of the box
-  loops        = 2,          -- exactly two passes, as requested
-  font         = "THICK",
-  backdrop_scale = 1.0,
-}
-
-local function _screen_w() return 240 end
-local function _screen_h() return 160 end
+local Marquee = require("scripts/raids/marquee")
 
 -- get all connected player ids (global or area-scoped)
 local function _all_pids(area_id)
@@ -429,50 +412,9 @@ local function _all_pids(area_id)
   return ids
 end
 
--- draw a right-side marquee for one player
+-- Draw with the same renderer used by server administration.
 local function _marquee(pid, text, opts)
-  local D = _G.Displayer
-  if not (D and D.Text and D.Text.drawMarqueeText) then
-    print("[RAIDS] ERROR: Displayer.Text.drawMarqueeText unavailable after init; aborting draw")
-    return false
-  end
-
-  opts = opts or {}
-  local scale        = opts.scale or UI.scale
-  local width        = opts.width or UI.width
-  local height       = opts.height or UI.height
-  local padding_x    = opts.padding_x or UI.padding_x
-  local padding_y    = opts.padding_y or UI.padding_y
-  local margin_right = opts.margin_right or UI.margin_right
-  local y            = opts.y or UI.y
-  local z            = opts.z or UI.z
-  local speed        = opts.speed or UI.speed
-  local loops        = (opts.loops ~= nil) and opts.loops or UI.loops
-  local font         = opts.font or UI.font
-  local backdrop_scale = opts.backdrop_scale or UI.backdrop_scale or 1.0
-
-  -- NEW: allow each marquee to have its own text id so they don't clobber each other
-  local id = opts.id or "__raid_announce"
-
-  local line_h   = math.ceil(9 * scale)  -- THICK baseline ~9px
-  local x        = _screen_w() - margin_right - width
-  local baseline = y + padding_y + line_h - 2
-
-  D.Text.drawMarqueeText(
-    pid,
-    id,
-    tostring(text or ""),
-    baseline,
-    font, scale,
-    z,
-    speed,
-    {
-      x = x, y = y, width = width, height = height,
-      padding_x = padding_x, padding_y = padding_y,
-      loops = loops, scale = backdrop_scale,
-    }
-  )
-  return true
+  return Marquee.draw(_G.Displayer, pid, text, opts)
 end
 
 -- broadcast marquee to ALL currently connected players
