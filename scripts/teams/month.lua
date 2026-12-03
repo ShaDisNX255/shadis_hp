@@ -4,22 +4,42 @@
 
 local Month = {}
 
+
+-- ===== Default Pet Chip reward pool =====
+local DEFAULT_PET_CHIPS = {
+  { type = "item", name = "PetChip: Recovery30", description = "Pet battle chip: Recovery30", amount = 1, weight = 20 },
+  { type = "item", name = "PetChip: Recovery50", description = "Pet battle chip: Recovery50", amount = 1, weight = 10 },
+  { type = "item", name = "PetChip: PanelSteal", description = "Pet battle chip: PanelSteal", amount = 1, weight = 20 },
+  { type = "item", name = "PetChip: AreaSteal",  description = "Pet battle chip: AreaSteal",  amount = 1, weight = 10 },
+  { type = "item", name = "PetChip: HolyPanel",  description = "Pet battle chip: HolyPanel",  amount = 1, weight = 20 },
+  { type = "item", name = "PetChip: Sanctuary",  description = "Pet battle chip: Sanctuary",  amount = 1, weight = 10 },
+  { type = "item", name = "PetChip: Invisible",  description = "Pet battle chip: Invisible",  amount = 1, weight = 20 },
+  { type = "item", name = "PetChip: Shadow",     description = "Pet battle chip: Shadow",     amount = 1, weight = 10 },
+  { type = "item", name = "PetChip: Barrier",    description = "Pet battle chip: Barrier",    amount = 1, weight = 20 },
+  { type = "item", name = "PetChip: Barrier100", description = "Pet battle chip: Barrier100", amount = 1, weight = 10 },
+}
+
 -- ===== Default rewards that apply every month =====
 Month.DEFAULT = {
-  min_gp_for_payout      = 5,      -- winner eligibility
-  min_gp_for_consolation = 5,      -- loser eligibility
+  min_gp_for_payout      = 5,
+  min_gp_for_consolation = 5,
 
   team_win = {
-    money = 50000,                -- winners always get this money
-    -- (you can add default packs/items here later if you want)
+    money = 50000,
+    pack_name = "Pet Chip Drops!",
+    pack_rolls = 10,
+    pack_pool = DEFAULT_PET_CHIPS,
   },
 
   top_player = {
-    money = 100000,                -- top player per team always gets this money
+    money = 100000,
   },
 
   losing_team = {
-    money = 25000,                 -- losers (meeting min GP) always get this money
+    money = 25000,
+    pack_name = "Pet Chip Drops!",
+    pack_rolls = 5,
+    pack_pool = DEFAULT_PET_CHIPS,
   },
 }
 
