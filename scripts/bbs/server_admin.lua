@@ -10,8 +10,25 @@ function M.start(config)
         return
     end
     base = base:gsub("/+$", "")
+    -- Entry scripts can have isolated Lua globals. Initialize a local renderer
+    -- before player_join rather than depending on the raids entry environment.
+    local marquee_ok, Marquee = pcall(require, "scripts/raids/marquee")
+    local display_ok, display
+    if marquee_ok then
+        display_ok, display = pcall(Marquee.init)
+    else
+        display_ok, display = false, Marquee
+    end
+    if not display_ok then
+        print("[Server Admin] Marquee initialization failed: " .. tostring(display))
+    else
+        print("[Server Admin] Marquee renderer ready")
+    end
     local uptime, elapsed, busy = 0, 0, false
     local players = {}
+    local join_serial = 0
+    -- Session marker is only for checking that the selected connection still exists.
+    local boot_marker = tostring(os.time()) .. ":" .. tostring(players)
     local function count()
         local n = 0
         for _ in pairs(players) do n = n + 1 end
@@ -39,7 +56,9 @@ function M.start(config)
     Net:on("player_join", function(ev)
         local pid = ev.player_id
         if players[pid] then return end
-        players[pid] = {name = name(pid), joined = uptime}
+        join_serial = join_serial + 1
+        players[pid] = {name = name(pid), joined = uptime,
+            session_id = boot_marker .. ":" .. tostring(join_serial)}
         post("/admin/event", {
             event = "login", player_name = players[pid].name,
             online_count = count()
@@ -64,6 +83,8 @@ function M.start(config)
                 local ok, area = pcall(Net.get_player_area, pid)
                 list[#list + 1] = {
                     name = name(pid),
+                    player_id = tostring(pid),
+                    session_id = player.session_id,
                     area = ok and area and tostring(area) or "Unknown",
                     session_seconds = math.floor(uptime - player.joined)
                 }
@@ -76,6 +97,84 @@ function M.start(config)
         end
         return result
     end
+    local function valid_text(value, max_bytes)
+        return type(value) == "string" and #value <= max_bytes and value:find("%S") ~= nil
+    end
+
+    local function execute_announcement(request)
+        if type(request.expires_at) ~= "number" or os.time() >= request.expires_at then
+            return {ok = false, error = "Announcement expired"}
+        end
+        local payload = request.payload
+        if type(payload) ~= "table" then
+            return {ok = false, error = "Invalid announcement payload"}
+        end
+        if request.kind == "marquee" then
+            if not valid_text(payload.marquee, 960) then
+                return {ok = false, error = "Invalid marquee message"}
+            end
+            if not display_ok then
+                return {ok = false, error = "Marquee renderer unavailable; check server startup log"}
+            end
+            local targeted, sent = 0, 0
+            for pid in pairs(players) do
+                targeted = targeted + 1
+                local ok, drawn = pcall(Marquee.draw, display, pid, payload.marquee, {
+                    loops = 2, speed = "medium", id = "__admin_announce"
+                })
+                if ok and drawn == true then
+                    sent = sent + 1
+                else
+                    print("[Server Admin] Marquee failed for " .. tostring(pid) .. ": " .. tostring(drawn))
+                end
+            end
+            print(("[Server Admin] Marquee dispatched: %d/%d"):format(sent, targeted))
+            return {ok = true, targeted = targeted, sent = sent, failed = targeted - sent}
+        end
+
+        if not valid_text(payload.title, 320) or not valid_text(payload.body, 6000)
+            or (payload.notice ~= nil and not valid_text(payload.notice, 720)) then
+            return {ok = false, error = "Invalid email fields"}
+        end
+        local targets = {}
+        if payload.player_id ~= nil or payload.session_id ~= nil then
+            if type(payload.player_id) ~= "string" or type(payload.session_id) ~= "string" then
+                return {ok = false, error = "Invalid recipient"}
+            end
+            for pid, player in pairs(players) do
+                if tostring(pid) == payload.player_id and player.session_id == payload.session_id then
+                    targets[1] = pid
+                    break
+                end
+            end
+            if #targets == 0 then
+                return {ok = false, error = "Selected player is no longer online in that session"}
+            end
+        else
+            for pid in pairs(players) do targets[#targets + 1] = pid end
+        end
+
+        local ezemail = require("scripts/ezlibs-scripts/ezemail")
+        local sent = 0
+        for _, pid in ipairs(targets) do
+            local mail = {
+                id = "ADMIN_" .. request.id,
+                icon = 1,
+                title = payload.title,
+                from = "Admin",
+                body = payload.body,
+                mug_texture_path = "/server/assets/ezlibs-assets/eznpcs/mug/luigi-idle.png",
+                mug_animation_path = "/server/assets/ezlibs-assets/eznpcs/mug/mug.animation",
+                read = false
+            }
+            local ok, delivered = pcall(ezemail.send_temp, pid, mail, {
+                notify_message = payload.notice
+            })
+            if ok and delivered == true then sent = sent + 1 end
+        end
+        return {ok = true, targeted = #targets, sent = sent, failed = #targets - sent}
+    end
+
     Net:on("tick", function(ev)
         uptime = uptime + ev.delta_time
         elapsed = elapsed + ev.delta_time
@@ -96,7 +195,17 @@ function M.start(config)
                 busy = false
                 return
             end
-            local success, result = pcall(snapshot, request.kind)
+            local success, result
+            if request.kind == "marquee" or request.kind == "temp_email" then
+                success, result = pcall(execute_announcement, request)
+            else
+                success, result = pcall(snapshot, request.kind)
+            end
+            if not success then
+                print("[Server Admin] Command failed: " .. tostring(result))
+            elseif type(result) == "table" and result.ok == false then
+                print("[Server Admin] Command rejected: " .. tostring(result.error or request.kind))
+            end
             post("/admin/result", {
                 request_id = request.id,
                 result = success and result or {ok = false}
